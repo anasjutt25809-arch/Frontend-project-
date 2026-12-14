@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SmartPark</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#eceae4;--panel:#fbfaf7;--ink:#1d2229;--mute:#6b7280;--line:#d9d6cc;--asphalt:#2b3038;--paint:#f4b81c;--free:#2f8f5b;--busy:#c8483b;--bay:#e4e1d8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181d;--panel:#1d2127;--ink:#eceae4;--mute:#9aa1ac;--line:#2f353e;--asphalt:#0f1215;--bay:#262b33;--free:#4cc489;--busy:#ef6a5c}}
+:root[data-theme="dark"]{--bg:#15181d;--panel:#1d2127;--ink:#eceae4;--mute:#9aa1ac;--line:#2f353e;--asphalt:#0f1215;--bay:#262b33;--free:#4cc489;--busy:#ef6a5c}
+*{box-sizing:border-box;margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Barlow,system-ui,sans-serif;display:flex;min-height:100vh}
+h1,h2,h3,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em}
+#wrap{flex:1;min-width:0;display:flex;flex-direction:column}
+aside{width:220px;background:var(--asphalt);color:#eceae4;padding:22px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;flex-shrink:0}
+body.pub aside{display:none}
+body.adm .pubbar{display:none}
+.logo{font:700 26px "Barlow Condensed",sans-serif;display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.logo i{width:30px;height:30px;border-radius:7px;background:var(--paint);color:#2b3038;display:grid;place-items:center;font:700 20px "Barlow Condensed",sans-serif;font-style:normal}
+nav a{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:7px;color:#b8bdc6;text-decoration:none;font-weight:500;border-left:3px solid transparent}
+nav a:hover{color:#fff}
+nav a.on{background:rgba(255,255,255,.07);color:#fff;border-left-color:var(--paint)}
+.badge{background:var(--paint);color:#2b3038;border-radius:99px;font-size:12px;font-weight:700;padding:0 8px;min-width:22px;text-align:center}
+.badge:empty{display:none}
+.who{margin-top:auto;font-size:13px;color:#9aa1ac;border-top:1px solid #3a4049;padding-top:14px}
+.who button{margin-top:10px;width:100%;background:transparent;color:#eceae4;border-color:#3a4049}
+.pubbar{background:var(--asphalt);color:#eceae4;padding:12px 30px;display:flex;justify-content:space-between;align-items:center}
+.pubbar .logo{margin:0}
+.pubbar a{color:#111;background:var(--paint);text-decoration:none;font-weight:600;padding:8px 14px;border-radius:7px}
+main{flex:1;min-width:0;padding:26px 30px 40px}
+body.pub main{max-width:1060px;width:100%;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:34px;line-height:1.1}
+header p{color:var(--mute)}
+.btns{display:flex;gap:8px}
+button{font:600 14px Barlow,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px;border-radius:7px;cursor:pointer}
+button.pri{background:var(--paint);border-color:var(--paint);color:#2b3038}
+button.sm{padding:5px 10px;font-size:13px}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible,nav a:focus-visible,.pubbar a:focus-visible{outline:2px solid var(--paint);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:20px}
+.stat{padding:16px 20px;border-right:1px solid var(--line)}
+.stat:last-child{border:0}
+.stat .num{font-size:38px;font-weight:700;line-height:1}
+.stat span{color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-bottom:20px}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.card h2{font-size:22px;margin-bottom:4px}
+.card>p{color:var(--mute);font-size:13px;margin-bottom:12px}
+.lot{background:var(--asphalt);border-radius:8px;padding:16px;display:grid;grid-template-columns:repeat(6,1fr);gap:0}
+.bay{height:84px;border:2px solid #e8e6df;border-bottom:0;border-top:0;margin-left:-2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 18px "Barlow Condensed",sans-serif;color:#e8e6df;background:transparent;border-radius:0;cursor:pointer;padding:0}
+.bay small{font:500 11px Barlow,sans-serif;opacity:.85}
+.bay.free:hover{background:rgba(76,196,137,.22)}
+.bay.busy{background:rgba(239,106,92,.28)}
+.bay.rsv{background:rgba(244,184,28,.28)}
+.bay.sel{outline:2px solid var(--paint);outline-offset:-4px}
+.bay .dot{width:8px;height:8px;border-radius:50%;background:#4cc489}
+.bay.busy .dot{background:#ef6a5c}
+.bay.rsv .dot{background:#f4b81c}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.detail dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px;margin:12px 0 16px}
+.detail dt{color:var(--mute)}
+.detail .row{display:flex;gap:8px;flex-wrap:wrap}
+.bill{font:700 40px "Barlow Condensed",sans-serif}
+.bars{display:flex;align-items:flex-end;gap:12px;height:150px;border-bottom:1px solid var(--line);padding-top:8px}
+.bars div{flex:1;background:var(--asphalt);border-radius:4px 4px 0 0;position:relative;min-height:4px}
+.bars div.today{background:var(--paint)}
+.bars em{position:absolute;top:-20px;left:0;right:0;text-align:center;font:600 12px Barlow,sans-serif;font-style:normal;color:var(--mute)}
+.days{display:flex;gap:12px;font-size:12px;color:var(--mute);margin-top:6px}
+.days span{flex:1;text-align:center}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line)}
+.tag{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.in{background:rgba(200,72,59,.14);color:var(--busy)}
+.tag.out{background:rgba(47,143,91,.14);color:var(--free)}
+.tag.pend{background:rgba(244,184,28,.22);color:#a87800}
+.tag.off{background:rgba(107,114,128,.18);color:var(--mute)}
+#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--asphalt);color:#fff;padding:11px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;border-left:4px solid var(--paint);z-index:20;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#conn{display:none;background:rgba(200,72,59,.14);color:var(--busy);border:1px solid var(--busy);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-weight:500}
+.err{color:var(--busy);font-size:14px;margin-top:10px;min-height:20px}
+.ok{background:rgba(47,143,91,.12);border:1px solid var(--free);border-radius:8px;padding:16px;margin-bottom:14px}
+.ok h3{font-size:24px;margin-bottom:6px}
+@media (max-width:900px){body{flex-direction:column}#wrap{flex:none}aside{width:100%;height:auto;position:static;flex-direction:row;align-items:center;overflow-x:auto;padding:12px}.logo{margin:0 10px 0 0}nav{display:flex;gap:4px}nav a{white-space:nowrap;border-left:0;border-bottom:3px solid transparent;gap:8px}nav a.on{border-bottom-color:var(--paint)}.who{display:none}main{padding:20px 16px 40px}.pubbar{padding:12px 16px}.stats{grid-template-columns:1fr 1fr}.stat{border-right:0;border-bottom:1px solid var(--line)}.stat:last-child{grid-column:1/-1;border-bottom:0}.grid2,.pgrid{grid-template-columns:1fr}.lot{grid-template-columns:repeat(4,1fr)}}
+.view{display:none}.view.on{display:block}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute);font-weight:500}
+input,select{font:500 15px Barlow,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible{outline:2px solid var(--paint);outline-offset:1px}
+.erd{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.ent{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--paint);border-radius:8px;overflow:hidden}
+.ent h3{padding:10px 14px;font-size:19px;background:var(--asphalt);color:#fff}
+.ent ul{padding:0}
+.ent li{list-style:none;padding:6px 14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:14px}
+.ent li b{font-size:11px;background:var(--paint);color:#2b3038;padding:1px 6px;border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="pub">
+<aside id="side">
+  <div class="logo"><i>P</i>SmartPark</div>
+  <nav aria-label="Staff">
+    <a href="#dashboard" class="on">Dashboard</a>
+    <a href="#reservations">Reservations <span class="badge" id="rBadge"></span></a>
+    <a href="#slots">Parking slots</a>
+    <a href="#entry">Vehicle entry</a>
+    <a href="#exit">Exit and billing</a>
+    <a href="#history">History</a>
+    <a href="#erd">Database design</a>
+  </nav>
+  <div class="who">Signed in as<br><b style="color:#fff">Admin</b><button id="logout">Sign out</button></div>
+</aside>
+
+<div id="wrap">
+<div class="pubbar"><div class="logo"><i>P</i>SmartPark</div><a href="#login" id="barLink">Staff login</a></div>
+<main>
+<div id="conn" role="alert"></div>
+
+<!-- ================= CUSTOMER: RESERVE ================= -->
+<div class="view on" id="v-reserve">
+  <header><div><h1>Reserve your parking slot</h1><p>Fill in your details, pick a free bay and we will hold it for you.</p></div></header>
+  <div class="pgrid">
+    <div>
+      <div class="card" id="pFormCard">
+        <h2>Your details</h2><p>All fields are required.</p>
+        <div class="form">
+          <label>Your name<input id="pName" autocomplete="name" maxlength="80"></label>
+          <label>Phone<input id="pPhone" inputmode="tel" autocomplete="tel" maxlength="20"></label>
+          <label>Vehicle number<input id="pPlate" placeholder="LEA-1234" autocomplete="off" maxlength="15"></label>
+          <label>Vehicle type<select id="pType"><option>Car</option><option>Bike</option></select></label>
+          <label>Slot<select id="pSlot"></select></label>
+          <label>Arrival time<input id="pTime" type="datetime-local"></label>
+        </div>
+        <button class="pri" id="pSave" style="margin-top:16px">Reserve slot</button>
+      </div>
+      <div class="card" id="pDoneCard" style="display:none">
+        <div class="ok"><h3>Reservation received</h3><div id="pDoneText"></div></div>
+        <button id="pAgain">Make another reservation</button>
+      </div>
+      <div class="card" style="margin-top:20px"><h2>Rates per hour</h2><p>Billed when you leave</p>
+        <table style="min-width:0"><thead><tr><th>Vehicle</th><th>Rate</th></tr></thead><tbody id="pRates"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Floor 1 · Live availability</h2>
+      <p>Tap a green bay to choose it.</p>
+      <div class="lot" id="pLot"></div>
+      <div class="legend"><span><b style="background:var(--free)"></b>Free</span><span><b style="background:#f4b81c"></b>Reserved</span><span><b style="background:var(--busy)"></b>Taken</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= STAFF LOGIN ================= -->
+<div class="view" id="v-login">
+  <header><div><h1>Staff login</h1><p>Only staff can open the admin dashboard.</p></div></header>
+  <div class="card" style="max-width:420px">
+    <div class="form" style="grid-template-columns:1fr">
+      <label>Username<input id="lUser" autocomplete="username" placeholder="admin"></label>
+      <label>Password<input id="lPass" type="password" autocomplete="current-password"></label>
+    </div>
+    <button class="pri" id="lBtn" style="margin-top:16px">Sign in</button>
+    <div class="err" id="lErr" role="alert"></div>
+  </div>
+</div>
+
+<!-- ================= ADMIN: DASHBOARD ================= -->
+<div class="view" id="v-dashboard">
+  <header>
+    <div><h1 id="hello">Welcome back</h1><p id="date"></p></div>
+    <div class="btns"><button id="theme">Dark mode</button><button class="pri" id="newEntry">New vehicle entry</button></div>
+  </header>
+
+  <section class="stats" aria-label="Today at a glance">
+    <div class="stat"><div class="num" id="sTotal">0</div><span>Total slots</span></div>
+    <div class="stat"><div class="num" id="sBusy" style="color:var(--busy)">0</div><span>Occupied</span></div>
+    <div class="stat"><div class="num" id="sRsv" style="color:#d19a00">0</div><span>Reserved</span></div>
+    <div class="stat"><div class="num" id="sFree" style="color:var(--free)">0</div><span>Available</span></div>
+    <div class="stat"><div class="num" id="sEarn">Rs 0</div><span>Earned today</span></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Floor 1 · Live slot map</h2>
+      <p>Click a bay to see who is parked or who reserved it.</p>
+      <div class="lot" id="lot"></div>
+      <div class="legend"><span><b style="background:var(--free)"></b>Available</span><span><b style="background:#f4b81c"></b>Reserved</span><span><b style="background:var(--busy)"></b>Occupied</span></div>
+    </div>
+    <div class="card detail" id="detail">
+      <h2>Slot details</h2>
+      <p>Select a slot from the map.</p>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Revenue this week</h2>
+      <p id="weekNote">Rupees collected per day</p>
+      <div class="bars" id="bars"></div>
+      <div class="days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    </div>
+    <div class="card">
+      <h2>Rates per hour</h2>
+      <p>Used to calculate every bill</p>
+      <table style="min-width:0"><thead><tr><th>Vehicle</th><th>Rate</th></tr></thead><tbody id="rateRows"></tbody></table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Recent activity</h2>
+    <p>Latest entries and exits</p>
+    <div class="tw"><table>
+      <thead><tr><th>Vehicle no.</th><th>Owner</th><th>Type</th><th>Slot</th><th>Entry</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<!-- ================= ADMIN: RESERVATIONS ================= -->
+<div class="view" id="v-reservations">
+  <header><div><h1>Reservations</h1><p>Slots booked by customers from the public page</p></div></header>
+  <div class="card"><div class="tw"><table style="min-width:760px"><thead><tr><th>#</th><th>Customer</th><th>Phone</th><th>Vehicle</th><th>Slot</th><th>Arrival</th><th>Booked</th><th>Status</th><th>Action</th></tr></thead><tbody id="resRows"></tbody></table></div></div>
+</div>
+
+<div class="view" id="v-slots">
+  <header><div><h1>Parking slots</h1><p>Every bay and who is parked in it right now</p></div></header>
+  <div class="card"><div class="tw"><table><thead><tr><th>Slot</th><th>Status</th><th>Vehicle no.</th><th>Owner</th><th>Since</th></tr></thead><tbody id="slotRows"></tbody></table></div></div>
+</div>
+
+<div class="view" id="v-entry">
+  <header><div><h1>Vehicle entry</h1><p>Register a walk-in vehicle and assign it a free slot</p></div></header>
+  <div class="card"><div class="form">
+    <label>Owner name<input id="fOwner" autocomplete="off"></label>
+    <label>Phone<input id="fPhone" inputmode="tel"></label>
+    <label>Vehicle number<input id="fPlate" placeholder="LEA-1234" autocomplete="off"></label>
+    <label>Vehicle type<select id="fType"><option>Car</option><option>Bike</option></select></label>
+    <label>Slot<select id="fSlot"></select></label>
+  </div><button class="pri" id="fSave" style="margin-top:16px">Save entry</button></div>
+</div>
+
+<div class="view" id="v-exit">
+  <header><div><h1>Exit and billing</h1><p>Find a parked vehicle by its number and collect payment</p></div></header>
+  <div class="card"><div class="form"><label>Vehicle number<input id="xPlate" placeholder="LEA-4821" autocomplete="off"></label></div>
+  <button class="pri" id="xFind" style="margin-top:16px">Find vehicle</button><div id="xOut" style="margin-top:20px"></div></div>
+</div>
+
+<div class="view" id="v-history">
+  <header><div><h1>History</h1><p>All parked and exited vehicles</p></div></header>
+  <div class="card"><input id="hSearch" placeholder="Search by vehicle number or owner" style="margin-bottom:12px;width:100%;max-width:360px">
+  <div class="tw"><table><thead><tr><th>Vehicle no.</th><th>Owner</th><th>Type</th><th>Slot</th><th>Entry</th><th>Exit</th><th>Amount</th><th>Status</th></tr></thead><tbody id="hRows"></tbody></table></div></div>
+</div>
+
+<div class="view" id="v-erd">
+  <header><div><h1>Database design</h1><p>Entity relationship diagram of the SmartPark system</p></div></header>
+  <div class="erd" id="erdBox"></div>
+  <div class="card" style="margin-top:20px"><h2>Relationships</h2><p>How the tables connect</p><div class="tw"><table style="min-width:0"><tr><th>From</th><th>To</th><th>Type</th></tr><tr><td>Customer</td><td>Vehicle</td><td>One to many</td></tr><tr><td>Vehicle</td><td>Parking_Record</td><td>One to many</td></tr><tr><td>Parking_Slot</td><td>Parking_Record</td><td>One to many</td></tr><tr><td>Parking_Slot</td><td>Reservation</td><td>One to many</td></tr><tr><td>User</td><td>Parking_Record</td><td>One to many</td></tr><tr><td>Parking_Record</td><td>Payment</td><td>One to one</td></tr></table></div><p style="margin:12px 0 0">Rate has no foreign key. At billing time the rate is picked by matching the vehicle type.</p></div>
+</div>
+</main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ============ SUPABASE CONNECTION ============ */
+var SB_URL = "https://katjtgpbvghvdqjyuvpc.supabase.co";
+var SB_KEY = "sb_publishable_RF1NBjZil3rJ4gIqOHVsRQ_RIGlilBF";
+var sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+/* ============ STATE ============ */
+var session = null;
+var slots = [], records = [], reservations = [], rates = {};
+var adminId = null, sel = -1, preSlot = null, lastPending = null;
+var dayNames = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+var ADMIN = ["dashboard","reservations","slots","entry","exit","history","erd"];
+
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function toast(m){ var t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(function(){ t.classList.remove("show"); }, 3200); }
+function pad(n){ return ("0" + n).slice(-2); }
+function hm(d){ return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function dt(d){ return d.toLocaleDateString("en-GB", {day:"numeric", month:"short"}) + " " + hm(d); }
+function localInput(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function chk(res){ if (res.error) throw res.error; return res.data; }
+function fail(e){ console.error(e); toast("Error: " + (e && e.message ? e.message : e)); }
+function showConn(msg){ var c = $("conn"); if (msg) { c.style.display = "block"; c.textContent = msg; } else c.style.display = "none"; }
+
+/* ============ LOAD DATA ============ */
+function mapSlot(s){ return { id: s.slot_number, slotId: s.slot_id, type: s.slot_type, status: s.status, car: null, rsv: null }; }
+
+async function loadPublic(){
+  try {
+    var r = await Promise.all([ sb.from("parking_slot").select("*").order("slot_id"), sb.from("rate").select("*") ]);
+    slots = chk(r[0]).map(mapSlot);
+    rates = {}; chk(r[1]).forEach(function(x){ rates[x.vehicle_type] = Number(x.rate_per_hour); });
+    showConn(null);
+    renderAll();
+  } catch (e) { console.error(e); showConn("Could not load parking slots: " + (e.message || e)); }
+}
+
+async function loadAdmin(){
+  try {
+    var r = await Promise.all([
+      sb.from("parking_slot").select("*").order("slot_id"),
+      sb.from("parking_record").select("record_id,slot_id,entry_time,exit_time,status,vehicle:vehicle_id(vehicle_no,type,customer:customer_id(name,phone)),payment(amount,payment_time)").order("entry_time", {ascending:false}),
+      sb.from("rate").select("*"),
+      sb.from("app_user").select("user_id").eq("username", "admin").limit(1),
+      sb.from("reservation").select("*").order("created_at", {ascending:false})
+    ]);
+    var sl = chk(r[0]), rc = chk(r[1]), rt = chk(r[2]), us = chk(r[3]), rs = chk(r[4]);
+    rates = {}; rt.forEach(function(x){ rates[x.vehicle_type] = Number(x.rate_per_hour); });
+    adminId = us.length ? us[0].user_id : null;
+
+    records = rc.map(function(x){
+      var p = Array.isArray(x.payment) ? x.payment[0] : x.payment, v = x.vehicle || {}, c = v.customer || {};
+      return { rid: x.record_id, slotId: x.slot_id, status: x.status, entry: new Date(x.entry_time), exit: x.exit_time ? new Date(x.exit_time) : null,
+        no: v.vehicle_no, type: v.type, owner: c.name, phone: c.phone,
+        amount: p ? Number(p.amount) : null, paidAt: p ? new Date(p.payment_time) : null };
+    });
+    reservations = rs.map(function(x){
+      return { id: x.reservation_id, name: x.customer_name, phone: x.phone, no: x.vehicle_no, type: x.vehicle_type, slotId: x.slot_id,
+        arrival: new Date(x.arrival_time), created: new Date(x.created_at), status: x.status };
+    });
+    slots = sl.map(function(s){
+      var o = mapSlot(s);
+      o.car = records.find(function(x){ return x.slotId === s.slot_id && x.status === "Parked"; }) || null;
+      o.rsv = reservations.find(function(x){ return x.slotId === s.slot_id && x.status === "Pending"; }) || null;
+      return o;
+    });
+
+    var pend = reservations.filter(function(x){ return x.status === "Pending"; }).length;
+    if (lastPending !== null && pend > lastPending) toast("New reservation received");
+    lastPending = pend;
+
+    showConn(null);
+    renderAll();
+  } catch (e) {
+    console.error(e);
+    showConn("Could not load data: " + (e.message || e) + ". If you just logged in, check that the reservation SQL was run.");
+  }
+}
+function refresh(){ return session ? loadAdmin() : loadPublic(); }
+
+/* ============ BILLING ============ */
+function slotById(id){ return slots.find(function(s){ return s.slotId === id; }); }
+function slotName(id){ var s = slotById(id); return s ? s.id : "—"; }
+function bill(rec){
+  var s = slotById(rec.slotId);
+  var h = Math.max(1, Math.ceil((Date.now() - rec.entry.getTime()) / 36e5));
+  var key = (s && s.type === "VIP") ? "VIP" : rec.type;
+  return { h: h, rate: rates[key] || 0, amt: h * (rates[key] || 0) };
+}
+
+/* ============ RENDER ============ */
+function renderAll(){
+  renderPublic();
+  if (!session) return;
+  renderStats(); renderLot(); renderEarn(); renderRates(); renderRecent(); renderSlots(); renderHistory(); renderRes(); fillSlots();
+  if (sel >= 0 && slots[sel]) showDetail(sel);
+}
+
+/* ---- public ---- */
+function renderPublic(){
+  var cur = $("pSlot").value;
+  $("pSlot").innerHTML = slots.filter(function(s){ return s.status === "Available"; }).map(function(s){ return '<option value="' + s.slotId + '">' + esc(s.id) + "</option>"; }).join("");
+  if (preSlot != null) { $("pSlot").value = String(preSlot); preSlot = null; } else if (cur) $("pSlot").value = cur;
+  var chosen = $("pSlot").value, lot = $("pLot");
+  lot.innerHTML = "";
+  slots.forEach(function(s){
+    var st = s.status === "Occupied" ? "busy" : s.status === "Reserved" ? "rsv" : "free";
+    var b = document.createElement("button");
+    b.className = "bay " + st + (st === "free" && String(s.slotId) === chosen ? " sel" : "");
+    b.setAttribute("aria-label", "Slot " + s.id + ", " + (st === "free" ? "free" : st === "rsv" ? "reserved" : "taken"));
+    b.innerHTML = esc(s.id) + "<small>" + (st === "free" ? "Free" : st === "rsv" ? "Reserved" : "Taken") + '</small><span class="dot"></span>';
+    if (st === "free") b.onclick = function(){ $("pSlot").value = String(s.slotId); renderPublic(); };
+    else b.style.cursor = "default";
+    lot.appendChild(b);
+  });
+  var names = {Bike:"Bike", Car:"Car", VIP:"VIP bay"};
+  $("pRates").innerHTML = Object.keys(rates).map(function(k){ return "<tr><td>" + esc(names[k] || k) + "</td><td>Rs " + rates[k] + "</td></tr>"; }).join("");
+}
+
+/* ---- admin ---- */
+function renderStats(){
+  var busy = slots.filter(function(s){ return s.car; }).length;
+  var rsv = slots.filter(function(s){ return !s.car && s.status === "Reserved"; }).length;
+  var free = slots.filter(function(s){ return !s.car && s.status === "Available"; }).length;
+  $("sTotal").textContent = slots.length; $("sBusy").textContent = busy; $("sRsv").textContent = rsv; $("sFree").textContent = free;
+  var pend = reservations.filter(function(x){ return x.status === "Pending"; }).length;
+  $("rBadge").textContent = pend || "";
+}
+
+function renderLot(){
+  var lot = $("lot"); lot.innerHTML = "";
+  slots.forEach(function(s, i){
+    var st = s.car ? "busy" : s.status === "Reserved" ? "rsv" : "free";
+    var label = s.car ? s.car.no : st === "rsv" ? (s.rsv ? s.rsv.no : "Reserved") : "Free";
+    var b = document.createElement("button");
+    b.className = "bay " + st + (i === sel ? " sel" : "");
+    b.setAttribute("aria-label", "Slot " + s.id + ", " + (st === "busy" ? "occupied" : st === "rsv" ? "reserved" : "available"));
+    b.innerHTML = esc(s.id) + "<small>" + esc(label) + '</small><span class="dot"></span>';
+    b.onclick = function(){ sel = i; renderLot(); showDetail(i); };
+    lot.appendChild(b);
+  });
+}
+
+function showDetail(i){
+  var s = slots[i], d = $("detail");
+  if (s.car) {
+    var b = bill(s.car);
+    d.innerHTML = "<h2>Slot " + esc(s.id) + "</h2><p>Currently occupied</p><dl><dt>Vehicle</dt><dd>" + esc(s.car.no) + "</dd><dt>Owner</dt><dd>" + esc(s.car.owner) + "</dd><dt>Type</dt><dd>" + esc(s.car.type) + "</dd><dt>Entered</dt><dd>" + hm(s.car.entry) + "</dd><dt>Hours so far</dt><dd>" + b.h + '</dd></dl><div class="bill">Rs ' + b.amt + '</div><p>Bill if they leave now</p><button class="pri" id="exitBtn">Exit and collect payment</button>';
+    $("exitBtn").onclick = function(){ doExit(s.car, this); };
+  } else if (s.status === "Reserved" && s.rsv) {
+    var r = s.rsv;
+    d.innerHTML = "<h2>Slot " + esc(s.id) + "</h2><p>Reserved by a customer</p><dl><dt>Customer</dt><dd>" + esc(r.name) + "</dd><dt>Phone</dt><dd>" + esc(r.phone || "—") + "</dd><dt>Vehicle</dt><dd>" + esc(r.no) + " (" + esc(r.type) + ")</dd><dt>Arrival</dt><dd>" + dt(r.arrival) + '</dd></dl><div class="row"><button class="pri" id="dIn">Check in</button><button id="dCan">Cancel reservation</button></div>';
+    $("dIn").onclick = function(){ checkIn(r, this); };
+    $("dCan").onclick = function(){ cancelRes(r, this); };
+  } else {
+    d.innerHTML = "<h2>Slot " + esc(s.id) + "</h2><p>" + (s.status === "Reserved" ? "Reserved" : "Available for parking") + '</p><button class="pri" id="park">Register vehicle here</button>';
+    $("park").onclick = function(){ preSlot = s.slotId; location.hash = "#entry"; };
+  }
+}
+
+function weekStart(){ var d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((new Date().getDay() + 6) % 7)); return d; }
+function renderEarn(){
+  var ws = weekStart(), ti = (new Date().getDay() + 6) % 7, vals = [0,0,0,0,0,0,0];
+  records.forEach(function(r){
+    if (r.paidAt) { var d = new Date(r.paidAt); d.setHours(0,0,0,0); var idx = Math.round((d - ws) / 864e5); if (idx >= 0 && idx < 7) vals[idx] += r.amount; }
+  });
+  var mx = Math.max.apply(null, vals) * 1.15 || 1, sum = vals.reduce(function(a,b){ return a + b; }, 0);
+  $("sEarn").textContent = "Rs " + vals[ti].toLocaleString("en-US");
+  $("weekNote").textContent = "Rupees collected per day · Week total Rs " + sum.toLocaleString("en-US");
+  var bars = $("bars"); bars.innerHTML = "";
+  vals.forEach(function(v, i){
+    var d = document.createElement("div");
+    d.style.height = (v / mx * 100) + "%"; d.title = dayNames[i] + ": Rs " + v;
+    if (i === ti) d.className = "today";
+    d.innerHTML = v ? "<em>" + (v >= 1000 ? (v/1000).toFixed(1) + "k" : v) + "</em>" : "";
+    bars.appendChild(d);
+  });
+}
+function renderRates(){
+  var names = {Bike:"Bike", Car:"Car", VIP:"VIP bay"};
+  $("rateRows").innerHTML = Object.keys(rates).map(function(k){ return "<tr><td>" + esc(names[k] || k) + "</td><td>Rs " + rates[k] + "</td></tr>"; }).join("");
+}
+function renderRecent(){
+  $("rows").innerHTML = records.slice(0, 6).map(function(r){
+    var out = r.status === "Exited";
+    return "<tr><td><b>" + esc(r.no) + "</b></td><td>" + esc(r.owner) + "</td><td>" + esc(r.type) + "</td><td>" + esc(slotName(r.slotId)) + "</td><td>" + hm(r.entry) + '</td><td><span class="tag ' + (out ? "out" : "in") + '">' + (out ? "Exited" : "Parked") + "</span></td></tr>";
+  }).join("") || '<tr><td colspan="6">No activity yet.</td></tr>';
+}
+function renderSlots(){
+  $("slotRows").innerHTML = slots.map(function(s){
+    var t = s.car ? '<span class="tag in">Occupied</span>' : s.status === "Reserved" ? '<span class="tag pend">Reserved</span>' : '<span class="tag out">Available</span>';
+    var who = s.car || s.rsv;
+    return "<tr><td><b>" + esc(s.id) + "</b></td><td>" + t + "</td><td>" + (who ? esc(who.no) : "—") + "</td><td>" + (who ? esc(s.car ? who.owner : who.name) : "—") + "</td><td>" + (s.car ? hm(s.car.entry) : s.rsv ? "Arrives " + dt(s.rsv.arrival) : "—") + "</td></tr>";
+  }).join("");
+}
+function renderHistory(){
+  var q = $("hSearch").value.trim().toUpperCase();
+  $("hRows").innerHTML = records.filter(function(r){ return !q || ((r.no || "") + (r.owner || "")).toUpperCase().indexOf(q) > -1; }).map(function(r){
+    var p = r.status === "Parked";
+    return "<tr><td><b>" + esc(r.no) + "</b></td><td>" + esc(r.owner) + "</td><td>" + esc(r.type) + "</td><td>" + esc(slotName(r.slotId)) + "</td><td>" + dt(r.entry) + "</td><td>" + (r.exit ? dt(r.exit) : "—") + "</td><td>" + (r.amount != null ? "Rs " + r.amount : "—") + '</td><td><span class="tag ' + (p ? "in" : "out") + '">' + (p ? "Parked" : "Exited") + "</span></td></tr>";
+  }).join("") || '<tr><td colspan="8">No records match your search.</td></tr>';
+}
+$("hSearch").oninput = renderHistory;
+
+function renderRes(){
+  $("resRows").innerHTML = reservations.map(function(r){
+    var cls = r.status === "Pending" ? "pend" : r.status === "Completed" ? "out" : "off";
+    var act = r.status === "Pending" ? '<button class="pri sm rin" data-id="' + r.id + '">Check in</button> <button class="sm rcan" data-id="' + r.id + '">Cancel</button>' : "—";
+    return "<tr><td>" + r.id + "</td><td><b>" + esc(r.name) + "</b></td><td>" + esc(r.phone || "—") + "</td><td>" + esc(r.no) + " · " + esc(r.type) + "</td><td>" + esc(slotName(r.slotId)) + "</td><td>" + dt(r.arrival) + "</td><td>" + dt(r.created) + '</td><td><span class="tag ' + cls + '">' + r.status + "</span></td><td>" + act + "</td></tr>";
+  }).join("") || '<tr><td colspan="9">No reservations yet.</td></tr>';
+  [].forEach.call(document.querySelectorAll(".rin"), function(b){ b.onclick = function(){ checkIn(reservations.find(function(x){ return x.id === +b.dataset.id; }), b); }; });
+  [].forEach.call(document.querySelectorAll(".rcan"), function(b){ b.onclick = function(){ cancelRes(reservations.find(function(x){ return x.id === +b.dataset.id; }), b); }; });
+}
+
+function fillSlots(){
+  var cur = $("fSlot").value;
+  $("fSlot").innerHTML = slots.filter(function(s){ return !s.car && s.status === "Available"; }).map(function(s){ return '<option value="' + s.slotId + '">' + esc(s.id) + "</option>"; }).join("");
+  if (preSlot != null) { $("fSlot").value = String(preSlot); preSlot = null; } else if (cur) $("fSlot").value = cur;
+}
+
+/* ============ CUSTOMER: RESERVE ============ */
+function resetReserveForm(){
+  var t = new Date(Date.now() + 36e5);
+  $("pTime").min = localInput(new Date()); $("pTime").value = localInput(t);
+}
+resetReserveForm();
+
+$("pSave").onclick = async function(){
+  var btn = this;
+  var name = $("pName").value.trim(), phone = $("pPhone").value.trim(), plate = $("pPlate").value.trim().toUpperCase(), type = $("pType").value, slot = $("pSlot").value, when = new Date($("pTime").value);
+  if (!name || !phone || !plate) { toast("Please fill in your name, phone and vehicle number"); return; }
+  if (!slot) { toast("No free slots right now"); return; }
+  if (isNaN(when.getTime()) || when.getTime() < Date.now() - 5 * 60000) { toast("Choose an arrival time in the future"); return; }
+  btn.disabled = true;
+  try {
+    var id = chk(await sb.rpc("reserve_slot", { p_name: name, p_phone: phone, p_plate: plate, p_type: type, p_slot: +slot, p_arrival: when.toISOString() }));
+    var sn = (slots.find(function(s){ return String(s.slotId) === slot; }) || {}).id || "";
+    $("pDoneText").innerHTML = "<p>Thank you, <b>" + esc(name) + "</b>. Slot <b>" + esc(sn) + "</b> is held for <b>" + esc(plate) + "</b>.</p><p>Arrival: <b>" + dt(when) + "</b></p><p>Reservation number: <b>#" + esc(id) + "</b></p>";
+    $("pFormCard").style.display = "none"; $("pDoneCard").style.display = "block";
+    $("pName").value = $("pPhone").value = $("pPlate").value = "";
+    await refresh();
+  } catch (e) { toast(e.message || "Could not reserve. Please try again."); await refresh(); }
+  btn.disabled = false;
+};
+$("pAgain").onclick = function(){ $("pDoneCard").style.display = "none"; $("pFormCard").style.display = "block"; resetReserveForm(); };
+
+/* ============ STAFF LOGIN / LOGOUT ============ */
+$("lBtn").onclick = async function(){
+  var u = $("lUser").value.trim(), p = $("lPass").value;
+  if (!u || !p) { $("lErr").textContent = "Enter your username and password."; return; }
+  var email = u.indexOf("@") > -1 ? u : u.toLowerCase() + "@smartpark.com";
+  this.disabled = true; $("lErr").textContent = "";
+  var r = await sb.auth.signInWithPassword({ email: email, password: p });
+  this.disabled = false;
+  if (r.error) { $("lErr").textContent = "Wrong username or password."; return; }
+  session = r.data.session; $("lPass").value = "";
+  lastPending = null;
+  await refresh();
+  location.hash = "#dashboard"; show();
+};
+$("lPass").addEventListener("keydown", function(e){ if (e.key === "Enter") $("lBtn").click(); });
+$("lUser").addEventListener("keydown", function(e){ if (e.key === "Enter") $("lBtn").click(); });
+
+$("logout").onclick = async function(){
+  await sb.auth.signOut();
+  session = null; records = []; reservations = []; lastPending = null; sel = -1;
+  await loadPublic();
+  location.hash = "#reserve"; show();
+};
+sb.auth.onAuthStateChange(function(ev, s){ session = s; if (ev === "SIGNED_OUT") setTimeout(show, 0); });
+
+/* ============ ADMIN ACTIONS ============ */
+async function ensureVehicle(owner, phone, plate, type){
+  var ex = chk(await sb.from("vehicle").select("vehicle_id,customer_id").eq("vehicle_no", plate).maybeSingle());
+  if (ex) {
+    chk(await sb.from("customer").update({ name: owner, phone: phone || null }).eq("customer_id", ex.customer_id));
+    chk(await sb.from("vehicle").update({ type: type }).eq("vehicle_id", ex.vehicle_id));
+    return ex.vehicle_id;
+  }
+  var c = chk(await sb.from("customer").insert({ name: owner, phone: phone || null }).select("customer_id").single());
+  var v = chk(await sb.from("vehicle").insert({ customer_id: c.customer_id, vehicle_no: plate, type: type }).select("vehicle_id").single());
+  return v.vehicle_id;
+}
+
+$("fSave").onclick = async function(){
+  var btn = this;
+  var o = $("fOwner").value.trim(), ph = $("fPhone").value.trim(), p = $("fPlate").value.trim().toUpperCase(), type = $("fType").value, sid = $("fSlot").value;
+  if (!o || !p) { toast("Enter the owner name and vehicle number"); return; }
+  if (!sid) { toast("No free slots available"); return; }
+  if (records.some(function(r){ return r.no === p && r.status === "Parked"; })) { toast(p + " is already parked"); return; }
+  btn.disabled = true;
+  try {
+    var vid = await ensureVehicle(o, ph, p, type);
+    chk(await sb.from("parking_record").insert({ vehicle_id: vid, slot_id: +sid, user_id: adminId }));
+    chk(await sb.from("parking_slot").update({ status: "Occupied" }).eq("slot_id", +sid));
+    $("fOwner").value = $("fPhone").value = $("fPlate").value = "";
+    await loadAdmin();
+    toast(p + " parked in slot " + slotName(+sid));
+  } catch (e) { fail(e); }
+  btn.disabled = false;
+};
+
+async function checkIn(r, btn){
+  if (!r) return;
+  if (records.some(function(x){ return x.no === r.no && x.status === "Parked"; })) { toast(r.no + " is already parked"); return; }
+  btn.disabled = true;
+  try {
+    var vid = await ensureVehicle(r.name, r.phone, r.no, r.type);
+    chk(await sb.from("parking_record").insert({ vehicle_id: vid, slot_id: r.slotId, user_id: adminId }));
+    chk(await sb.from("parking_slot").update({ status: "Occupied" }).eq("slot_id", r.slotId));
+    chk(await sb.from("reservation").update({ status: "Completed" }).eq("reservation_id", r.id));
+    await loadAdmin();
+    toast(r.no + " checked in at slot " + slotName(r.slotId));
+  } catch (e) { fail(e); btn.disabled = false; }
+}
+
+async function cancelRes(r, btn){
+  if (!r) return;
+  btn.disabled = true;
+  try {
+    chk(await sb.from("reservation").update({ status: "Cancelled" }).eq("reservation_id", r.id));
+    chk(await sb.from("parking_slot").update({ status: "Available" }).eq("slot_id", r.slotId).eq("status", "Reserved"));
+    await loadAdmin();
+    toast("Reservation #" + r.id + " cancelled. Slot " + slotName(r.slotId) + " is free");
+  } catch (e) { fail(e); btn.disabled = false; }
+}
+
+async function doExit(rec, btn){
+  if (btn) btn.disabled = true;
+  var b = bill(rec), name = slotName(rec.slotId);
+  try {
+    chk(await sb.from("payment").insert({ record_id: rec.rid, amount: b.amt, payment_method: "Cash" }));
+    chk(await sb.from("parking_record").update({ exit_time: new Date().toISOString(), status: "Exited" }).eq("record_id", rec.rid));
+    chk(await sb.from("parking_slot").update({ status: "Available" }).eq("slot_id", rec.slotId));
+    await loadAdmin();
+    $("xOut").innerHTML = "<p>Rs " + b.amt + " collected. Slot " + esc(name) + " is available again.</p>";
+    $("xPlate").value = "";
+    if (sel >= 0 && slots[sel] && slots[sel].slotId === rec.slotId) $("detail").innerHTML = "<h2>Slot " + esc(name) + "</h2><p>Payment received. Slot is available again.</p>";
+    toast("Rs " + b.amt + " collected · Slot " + name + " is free");
+  } catch (e) { fail(e); if (btn) btn.disabled = false; }
+}
+
+$("xFind").onclick = function(){
+  var p = $("xPlate").value.trim().toUpperCase();
+  var rec = records.find(function(r){ return r.no === p && r.status === "Parked"; });
+  if (!rec) { $("xOut").innerHTML = "<p>No parked vehicle found with that number. Check the number and try again.</p>"; return; }
+  var b = bill(rec);
+  $("xOut").innerHTML = '<dl style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin-bottom:12px"><dt>Owner</dt><dd>' + esc(rec.owner) + "</dd><dt>Slot</dt><dd>" + esc(slotName(rec.slotId)) + "</dd><dt>Entered</dt><dd>" + hm(rec.entry) + "</dd><dt>Hours</dt><dd>" + b.h + '</dd></dl><div class="bill">Rs ' + b.amt + '</div><button class="pri" id="xPay">Collect payment and exit</button>';
+  $("xPay").onclick = function(){ doExit(rec, this); };
+};
+
+/* ============ UI EXTRAS ============ */
+$("newEntry").onclick = function(){
+  var s = slots.find(function(s){ return !s.car && s.status === "Available"; });
+  if (!s) { toast("No free slots on this floor"); return; }
+  preSlot = s.slotId; location.hash = "#entry";
+};
+$("date").textContent = new Date().toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+$("hello").textContent = (function(h){ return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; })(new Date().getHours()) + ", Admin";
+$("theme").onclick = function(){
+  var r = document.documentElement, dark = getComputedStyle(r).getPropertyValue("--bg").trim() == "#15181d";
+  r.setAttribute("data-theme", dark ? "light" : "dark");
+  this.textContent = dark ? "Dark mode" : "Light mode";
+};
+
+var erd = [["USER","user_id|PK,name,username,password,role"],["CUSTOMER","customer_id|PK,name,phone,email"],["VEHICLE","vehicle_id|PK,customer_id|FK,vehicle_no,type,model"],["PARKING_SLOT","slot_id|PK,slot_number,slot_type,floor,status"],["RATE","rate_id|PK,vehicle_type,rate_per_hour"],["RESERVATION","reservation_id|PK,customer_name,phone,vehicle_no,vehicle_type,slot_id|FK,arrival_time,status"],["PARKING_RECORD","record_id|PK,vehicle_id|FK,slot_id|FK,user_id|FK,entry_time,exit_time,status"],["PAYMENT","payment_id|PK,record_id|FK,amount,payment_method,payment_time"]];
+$("erdBox").innerHTML = erd.map(function(e){
+  return '<div class="ent"><h3>' + e[0] + "</h3><ul>" + e[1].split(",").map(function(a){ var p = a.split("|"); return "<li>" + p[0] + (p[1] ? "<b>" + p[1] + "</b>" : "") + "</li>"; }).join("") + "</ul></div>";
+}).join("");
+
+/* ============ ROUTING ============ */
+function show(){
+  var n = (location.hash || "").slice(1);
+  if (!n) n = session ? "dashboard" : "reserve";
+  if (ADMIN.indexOf(n) > -1 && !session) { if (location.hash !== "#login") { location.hash = "#login"; return; } n = "login"; }
+  if (n === "login" && session) { location.hash = "#dashboard"; return; }
+  if (!$("v-" + n)) n = session ? "dashboard" : "reserve";
+  document.body.className = ADMIN.indexOf(n) > -1 ? "adm" : "pub";
+  document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("on", v.id == "v-" + n); });
+  document.querySelectorAll("nav a").forEach(function(a){ a.classList.toggle("on", a.getAttribute("href") == "#" + n); });
+  var bl = $("barLink");
+  bl.textContent = session ? "Open dashboard" : (n === "login" ? "Reserve a slot" : "Staff login");
+  bl.setAttribute("href", session ? "#dashboard" : (n === "login" ? "#reserve" : "#login"));
+  if (n == "entry") fillSlots();
+  window.scrollTo(0, 0);
+}
+addEventListener("hashchange", show);
+
+(async function init(){
+  try { var r = await sb.auth.getSession(); session = r.data.session; } catch (e) { session = null; }
+  show();
+  await refresh();
+  setInterval(function(){ if (!document.hidden) refresh(); }, 20000);
+})();
+</script>
+</body>
+</html>
