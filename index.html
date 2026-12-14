@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SmartPark – Dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#eceae4;--panel:#fbfaf7;--ink:#1d2229;--mute:#6b7280;--line:#d9d6cc;--asphalt:#2b3038;--paint:#f4b81c;--free:#2f8f5b;--busy:#c8483b;--bay:#e4e1d8}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181d;--panel:#1d2127;--ink:#eceae4;--mute:#9aa1ac;--line:#2f353e;--asphalt:#0f1215;--bay:#262b33;--free:#4cc489;--busy:#ef6a5c}}
@@ -28,6 +29,7 @@ header p{color:var(--mute)}
 .btns{display:flex;gap:8px}
 button{font:600 14px Barlow,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px;border-radius:7px;cursor:pointer}
 button.pri{background:var(--paint);border-color:var(--paint);color:#2b3038}
+button:disabled{opacity:.6;cursor:wait}
 button:focus-visible,nav a:focus-visible{outline:2px solid var(--paint);outline-offset:2px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:20px}
 .stat{padding:16px 20px;border-right:1px solid var(--line)}
@@ -64,8 +66,9 @@ td{padding:10px;border-bottom:1px solid var(--line)}
 .tag{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
 .tag.in{background:rgba(200,72,59,.14);color:var(--busy)}
 .tag.out{background:rgba(47,143,91,.14);color:var(--free)}
-#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--asphalt);color:#fff;padding:11px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;border-left:4px solid var(--paint);z-index:20}
+#toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(20px);background:var(--asphalt);color:#fff;padding:11px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;border-left:4px solid var(--paint);z-index:20;max-width:90vw}
 #toast.show{opacity:1;transform:translateX(-50%)}
+#conn{display:none;background:rgba(200,72,59,.14);color:var(--busy);border:1px solid var(--busy);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-weight:500}
 @media (max-width:900px){body{flex-direction:column}aside{width:100%;height:auto;position:static;flex-direction:row;align-items:center;overflow-x:auto;padding:12px}.logo{margin:0 10px 0 0}nav{display:flex;gap:4px}nav a{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}nav a.on{border-bottom-color:var(--paint)}.who{display:none}main{padding:20px 16px 40px}.stats{grid-template-columns:1fr 1fr}.stat:nth-child(2){border-right:0}.stat:nth-child(-n+2){border-bottom:1px solid var(--line)}.grid2{grid-template-columns:1fr}.lot{grid-template-columns:repeat(4,1fr)}}
 .view{display:none}.view.on{display:block}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
@@ -95,6 +98,8 @@ input:focus-visible,select:focus-visible{outline:2px solid var(--paint);outline-
   <div class="who">Signed in as<br><b style="color:#fff">Admin</b></div>
 </aside>
 <main>
+<div id="conn" role="alert"></div>
+
 <div class="view on" id="v-dashboard">
   <header>
     <div><h1 id="hello">Welcome back</h1><p id="date"></p></div>
@@ -131,7 +136,7 @@ input:focus-visible,select:focus-visible{outline:2px solid var(--paint);outline-
     <div class="card">
       <h2>Rates per hour</h2>
       <p>Used to calculate every bill</p>
-      <table style="min-width:0"><tr><th>Vehicle</th><th>Rate</th></tr><tr><td>Bike</td><td>Rs 20</td></tr><tr><td>Car</td><td>Rs 50</td></tr><tr><td>VIP bay</td><td>Rs 90</td></tr></table>
+      <table style="min-width:0"><thead><tr><th>Vehicle</th><th>Rate</th></tr></thead><tbody id="rateRows"></tbody></table>
     </div>
   </section>
 
@@ -180,46 +185,273 @@ input:focus-visible,select:focus-visible{outline:2px solid var(--paint);outline-
 </div>
 </main>
 <div id="toast" role="status"></div>
+
 <script>
-var cars=[["LEA-4821","Bilal Ahmed","Car","09:05"],["LHR-7710","Sana Malik","Car","09:40"],["KJK-312","Usman Ali","Bike","10:12"],["LEB-2290","Hira Khan","Car","10:30"],["LXZ-905","Zain Raza","Car","11:02"],["FDA-118","Noor Fatima","Bike","11:25"],["LEC-6043","Adeel Shah","Car","12:10"],["LHX-554","Maryam Iqbal","Car","12:45"]];
-var rowL="ABCD",slots=[],busy={3:0,5:1,7:2,9:3,12:4,14:5,16:6,20:7};
-for(var i=0;i<24;i++){slots.push({id:rowL[Math.floor(i/6)]+(i%6+1),car:busy[i]!==undefined?cars[busy[i]]:null})}
-var lot=document.getElementById("lot");
-slots.forEach(function(s,i){var b=document.createElement("button");b.className="bay "+(s.car?"busy":"free");b.setAttribute("aria-label","Slot "+s.id+(s.car?", occupied":", available"));b.innerHTML=s.id+'<small>'+(s.car?s.car[0]:"Free")+'</small><span class="dot"></span>';b.onclick=function(){pick(i)};lot.appendChild(b)});
-function stats(){var n=slots.filter(function(s){return s.car}).length;sTotal.textContent=slots.length;sBusy.textContent=n;sFree.textContent=slots.length-n}
-function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("show")},2400)}
-function bill(c){var h=Math.max(1,Math.ceil((Date.now()-new Date().setHours(+c[3].split(":")[0],+c[3].split(":")[1],0,0))/36e5));var r=c[2]=="Bike"?20:50;return{h:h,amt:h*r}}
-function pick(i){var s=slots[i];[].forEach.call(lot.children,function(b,j){b.classList.toggle("sel",j==i)});var d=document.getElementById("detail");
-if(s.car){var b=bill(s.car);d.innerHTML='<h2>Slot '+s.id+'</h2><p>Currently occupied</p><dl><dt>Vehicle</dt><dd>'+s.car[0]+'</dd><dt>Owner</dt><dd>'+s.car[1]+'</dd><dt>Type</dt><dd>'+s.car[2]+'</dd><dt>Entered</dt><dd>'+s.car[3]+'</dd><dt>Hours so far</dt><dd>'+b.h+'</dd></dl><div class="bill">Rs '+b.amt+'</div><p>Bill if they leave now</p><button class="pri" id="exitBtn">Exit and collect payment</button>';
-document.getElementById("exitBtn").onclick=function(){logExit(s);s.car=null;lot.children[i].className="bay free sel";lot.children[i].querySelector("small").textContent="Free";stats();d.innerHTML='<h2>Slot '+s.id+'</h2><p>Payment received. Slot is available again.</p>';toast("Rs "+b.amt+" collected · Slot "+s.id+" is free")}}
-else{d.innerHTML='<h2>Slot '+s.id+'</h2><p>Available for parking</p><button class="pri" id="park">Assign next vehicle</button>';
-document.getElementById("park").onclick=function(){var t=new Date();s.car=["LEE-"+(100+Math.floor(Math.random()*899)),"Walk-in customer","Car",("0"+t.getHours()).slice(-2)+":"+("0"+t.getMinutes()).slice(-2)];lot.children[i].className="bay busy sel";lot.children[i].querySelector("small").textContent=s.car[0];stats();pick(i);toast("Vehicle added to slot "+s.id)}}}
-newEntry.onclick=function(){var i=slots.findIndex(function(s){return !s.car});if(i<0){toast("No free slots on this floor");return}pick(i);toast("Slot "+slots[i].id+" suggested for the next vehicle")};
-var weekBase=[8200,9400,7800,11200,12600,13400,9800],dayNames=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-function todayTotal(){return done.reduce(function(a,d){return a+d[6]},0)}
-function updateEarn(){var t=todayTotal(),ti=(new Date().getDay()+6)%7,vals=weekBase.map(function(v,i){return i<ti?v:i==ti?t:0}),mx=Math.max.apply(null,vals)*1.15||1,sum=vals.reduce(function(a,b){return a+b},0);sEarn.textContent="Rs "+t.toLocaleString("en-US");weekNote.textContent="Rupees collected per day · Week total Rs "+sum.toLocaleString("en-US");bars.innerHTML="";vals.forEach(function(v,i){var d=document.createElement("div");d.style.height=(v/mx*100)+"%";d.title=dayNames[i]+": Rs "+v;if(i==ti)d.className="today";d.innerHTML=v?"<em>"+(v>=1000?(v/1000).toFixed(1)+"k":v)+"</em>":"";bars.appendChild(d)})}
-var rows=document.getElementById("rows");
-cars.slice().reverse().slice(0,6).forEach(function(c,i){var sl=slots.find(function(s){return s.car==c});var out=!sl;var tr=document.createElement("tr");tr.innerHTML="<td><b>"+c[0]+"</b></td><td>"+c[1]+"</td><td>"+c[2]+"</td><td>"+(sl?sl.id:"—")+"</td><td>"+c[3]+'</td><td><span class="tag '+(out?"out":"in")+'">'+(out?"Exited":"Parked")+"</span></td>";rows.appendChild(tr)});
-date.textContent=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-hello.textContent=(function(h){return h<12?"Good morning":h<17?"Good afternoon":"Good evening"})(new Date().getHours())+", Admin";
-theme.onclick=function(){var r=document.documentElement,dark=getComputedStyle(r).getPropertyValue("--bg").trim()=="#15181d";r.setAttribute("data-theme",dark?"light":"dark");theme.textContent=dark?"Dark mode":"Light mode"};
-function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-var done=[["KLM-448","Faisal Nadeem","Car","A2","08:10","09:30",100],["RTY-231","Amna Tariq","Bike","B1","08:40","10:15",40],["LEX-770","Imran Butt","Car","C3","07:55","10:50",150]];
-function hm(){var t=new Date();return("0"+t.getHours()).slice(-2)+":"+("0"+t.getMinutes()).slice(-2)}
-function cell(i){var s=slots[i],b=lot.children[i];b.className="bay "+(s.car?"busy":"free");b.querySelector("small").textContent=s.car?s.car[0]:"Free"}
-function logExit(s){done.unshift([s.car[0],s.car[1],s.car[2],s.id,s.car[3],hm(),bill(s.car).amt]);updateEarn()}
-function renderSlots(){slotRows.innerHTML=slots.map(function(s){return"<tr><td><b>"+s.id+'</b></td><td><span class="tag '+(s.car?"in":"out")+'">'+(s.car?"Occupied":"Available")+"</span></td><td>"+(s.car?esc(s.car[0]):"—")+"</td><td>"+(s.car?esc(s.car[1]):"—")+"</td><td>"+(s.car?s.car[3]:"—")+"</td></tr>"}).join("")}
-function renderHistory(){var q=hSearch.value.trim().toUpperCase(),all=[];slots.forEach(function(s){if(s.car)all.push([s.car[0],s.car[1],s.car[2],s.id,s.car[3],"—","—"])});done.forEach(function(d){all.push([d[0],d[1],d[2],d[3],d[4],d[5],"Rs "+d[6]])});hRows.innerHTML=all.filter(function(r){return !q||(r[0]+r[1]).toUpperCase().indexOf(q)>-1}).map(function(r){var p=r[5]=="—";return"<tr><td><b>"+esc(r[0])+"</b></td><td>"+esc(r[1])+"</td><td>"+r[2]+"</td><td>"+r[3]+"</td><td>"+r[4]+"</td><td>"+r[5]+"</td><td>"+r[6]+'</td><td><span class="tag '+(p?"in":"out")+'">'+(p?"Parked":"Exited")+"</span></td></tr>"}).join("")||'<tr><td colspan="8">No records match your search.</td></tr>'}
-hSearch.oninput=renderHistory;
-function fillSlots(){fSlot.innerHTML=slots.map(function(s,i){return s.car?"":'<option value="'+i+'">'+s.id+"</option>"}).join("")}
-fSave.onclick=function(){var o=fOwner.value.trim(),p=fPlate.value.trim().toUpperCase();if(!o||!p){toast("Enter the owner name and vehicle number");return}if(slots.some(function(s){return s.car&&s.car[0]==p})){toast(p+" is already parked");return}if(fSlot.value===""){toast("No free slots available");return}var i=+fSlot.value;slots[i].car=[p,o,fType.value,hm()];cell(i);stats();fOwner.value=fPhone.value=fPlate.value="";fillSlots();toast(p+" parked in slot "+slots[i].id)};
-xFind.onclick=function(){var p=xPlate.value.trim().toUpperCase(),i=slots.findIndex(function(s){return s.car&&s.car[0]==p});if(i<0){xOut.innerHTML="<p>No parked vehicle found with that number. Check the number and try again.</p>";return}var s=slots[i],b=bill(s.car);xOut.innerHTML='<dl style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin-bottom:12px"><dt>Owner</dt><dd>'+esc(s.car[1])+'</dd><dt>Slot</dt><dd>'+s.id+'</dd><dt>Entered</dt><dd>'+s.car[3]+'</dd><dt>Hours</dt><dd>'+b.h+'</dd></dl><div class="bill">Rs '+b.amt+'</div><button class="pri" id="xPay">Collect payment and exit</button>';xPay.onclick=function(){logExit(s);s.car=null;cell(i);stats();xOut.innerHTML="<p>Rs "+b.amt+" collected. Slot "+s.id+" is available again.</p>";xPlate.value="";toast("Payment received · Slot "+s.id+" is free")}};
-var erd=[["USER","user_id|PK,name,username,password,role"],["CUSTOMER","customer_id|PK,name,phone,email"],["VEHICLE","vehicle_id|PK,customer_id|FK,vehicle_no,type,model"],["PARKING_SLOT","slot_id|PK,slot_number,slot_type,floor,status"],["RATE","rate_id|PK,vehicle_type,rate_per_hour"],["PARKING_RECORD","record_id|PK,vehicle_id|FK,slot_id|FK,user_id|FK,entry_time,exit_time,status"],["PAYMENT","payment_id|PK,record_id|FK,amount,payment_method,payment_time"]];
-erdBox.innerHTML=erd.map(function(e){return'<div class="ent"><h3>'+e[0]+"</h3><ul>"+e[1].split(",").map(function(a){var p=a.split("|");return"<li>"+p[0]+(p[1]?"<b>"+p[1]+"</b>":"")+"</li>"}).join("")+"</ul></div>"}).join("")
-newEntry.onclick=function(){location.hash="#entry"};
-function show(){var n=(location.hash||"#dashboard").slice(1);if(!document.getElementById("v-"+n))n="dashboard";document.querySelectorAll(".view").forEach(function(v){v.classList.toggle("on",v.id=="v-"+n)});document.querySelectorAll("nav a").forEach(function(a){a.classList.toggle("on",a.getAttribute("href")=="#"+n)});if(n=="slots")renderSlots();if(n=="history")renderHistory();if(n=="entry")fillSlots();window.scrollTo(0,0)}
-addEventListener("hashchange",show);show();
-stats();updateEarn();
+/* ============ SUPABASE CONNECTION ============ */
+var SB_URL = "https://katjtgpbvghvdqjyuvpc.supabase.co";
+var SB_KEY = "sb_publishable_RF1NBjZil3rJ4gIqOHVsRQ_RIGlilBF";
+var sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+/* ============ STATE ============ */
+var slots = [];      // {id, slotId, type, car: record|null}
+var records = [];    // all parking records (newest first)
+var rates = {};      // {Bike:20, Car:50, VIP:90}
+var adminId = null;
+var sel = -1;        // selected slot index
+var preSlot = null;  // slot_id preselected for entry form
+var dayNames = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function toast(m){ var t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(function(){ t.classList.remove("show"); }, 2800); }
+function pad(n){ return ("0" + n).slice(-2); }
+function hm(d){ return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function dt(d){ return d.toLocaleDateString("en-GB", {day:"numeric", month:"short"}) + " " + hm(d); }
+function chk(res){ if (res.error) throw res.error; return res.data; }
+function fail(e){ console.error(e); toast("Error: " + (e && e.message ? e.message : e)); }
+
+/* ============ LOAD DATA FROM DATABASE ============ */
+async function load(){
+  try {
+    var r = await Promise.all([
+      sb.from("parking_slot").select("*").order("slot_id"),
+      sb.from("parking_record").select("record_id,slot_id,entry_time,exit_time,status,vehicle:vehicle_id(vehicle_no,type,customer:customer_id(name,phone)),payment(amount,payment_time)").order("entry_time", {ascending:false}),
+      sb.from("rate").select("*"),
+      sb.from("app_user").select("user_id").eq("username", "admin").limit(1)
+    ]);
+    var sl = chk(r[0]), rc = chk(r[1]), rt = chk(r[2]), us = chk(r[3]);
+
+    rates = {};
+    rt.forEach(function(x){ rates[x.vehicle_type] = Number(x.rate_per_hour); });
+    adminId = us.length ? us[0].user_id : null;
+
+    records = rc.map(function(x){
+      var p = Array.isArray(x.payment) ? x.payment[0] : x.payment;
+      var v = x.vehicle || {};
+      var c = v.customer || {};
+      return {
+        rid: x.record_id, slotId: x.slot_id, status: x.status,
+        entry: new Date(x.entry_time), exit: x.exit_time ? new Date(x.exit_time) : null,
+        no: v.vehicle_no, type: v.type, owner: c.name, phone: c.phone,
+        amount: p ? Number(p.amount) : null, paidAt: p ? new Date(p.payment_time) : null
+      };
+    });
+
+    slots = sl.map(function(s){
+      var car = records.find(function(x){ return x.slotId === s.slot_id && x.status === "Parked"; }) || null;
+      return { id: s.slot_number, slotId: s.slot_id, type: s.slot_type, car: car };
+    });
+
+    $("conn").style.display = "none";
+    renderAll();
+  } catch (e) {
+    console.error(e);
+    var c = $("conn");
+    c.style.display = "block";
+    c.textContent = "Could not load data from Supabase: " + (e.message || e) + ". Check the SQL setup, grants and internet connection.";
+  }
+}
+
+/* ============ BILLING ============ */
+function slotOf(rec){ return slots.find(function(s){ return s.slotId === rec.slotId; }); }
+function bill(rec){
+  var s = slotOf(rec);
+  var h = Math.max(1, Math.ceil((Date.now() - rec.entry.getTime()) / 36e5));
+  var key = (s && s.type === "VIP") ? "VIP" : rec.type;
+  var rate = rates[key] || 0;
+  return { h: h, rate: rate, amt: h * rate };
+}
+
+/* ============ RENDER ============ */
+function renderAll(){
+  renderStats(); renderLot(); renderEarn(); renderRates(); renderRecent(); renderSlots(); renderHistory(); fillSlots();
+  if (sel >= 0 && slots[sel]) showDetail(sel);
+}
+
+function renderStats(){
+  var n = slots.filter(function(s){ return s.car; }).length;
+  $("sTotal").textContent = slots.length;
+  $("sBusy").textContent = n;
+  $("sFree").textContent = slots.length - n;
+}
+
+function renderLot(){
+  var lot = $("lot");
+  lot.innerHTML = "";
+  slots.forEach(function(s, i){
+    var b = document.createElement("button");
+    b.className = "bay " + (s.car ? "busy" : "free") + (i === sel ? " sel" : "");
+    b.setAttribute("aria-label", "Slot " + s.id + (s.car ? ", occupied" : ", available"));
+    b.innerHTML = esc(s.id) + "<small>" + (s.car ? esc(s.car.no) : "Free") + '</small><span class="dot"></span>';
+    b.onclick = function(){ sel = i; renderLot(); showDetail(i); };
+    lot.appendChild(b);
+  });
+}
+
+function showDetail(i){
+  var s = slots[i], d = $("detail");
+  if (s.car) {
+    var b = bill(s.car);
+    d.innerHTML = "<h2>Slot " + esc(s.id) + "</h2><p>Currently occupied</p><dl><dt>Vehicle</dt><dd>" + esc(s.car.no) + "</dd><dt>Owner</dt><dd>" + esc(s.car.owner) + "</dd><dt>Type</dt><dd>" + esc(s.car.type) + "</dd><dt>Entered</dt><dd>" + hm(s.car.entry) + "</dd><dt>Hours so far</dt><dd>" + b.h + '</dd></dl><div class="bill">Rs ' + b.amt + '</div><p>Bill if they leave now</p><button class="pri" id="exitBtn">Exit and collect payment</button>';
+    $("exitBtn").onclick = function(){ doExit(s.car, this); };
+  } else {
+    d.innerHTML = "<h2>Slot " + esc(s.id) + '</h2><p>Available for parking</p><button class="pri" id="park">Register vehicle here</button>';
+    $("park").onclick = function(){ preSlot = s.slotId; location.hash = "#entry"; };
+  }
+}
+
+function weekStart(){
+  var d = new Date(); d.setHours(0,0,0,0);
+  d.setDate(d.getDate() - ((new Date().getDay() + 6) % 7));
+  return d;
+}
+function renderEarn(){
+  var ws = weekStart(), ti = (new Date().getDay() + 6) % 7, vals = [0,0,0,0,0,0,0];
+  records.forEach(function(r){
+    if (r.paidAt) {
+      var d = new Date(r.paidAt); d.setHours(0,0,0,0);
+      var idx = Math.round((d - ws) / 864e5);
+      if (idx >= 0 && idx < 7) vals[idx] += r.amount;
+    }
+  });
+  var mx = Math.max.apply(null, vals) * 1.15 || 1, sum = vals.reduce(function(a,b){ return a + b; }, 0);
+  $("sEarn").textContent = "Rs " + vals[ti].toLocaleString("en-US");
+  $("weekNote").textContent = "Rupees collected per day · Week total Rs " + sum.toLocaleString("en-US");
+  var bars = $("bars"); bars.innerHTML = "";
+  vals.forEach(function(v, i){
+    var d = document.createElement("div");
+    d.style.height = (v / mx * 100) + "%";
+    d.title = dayNames[i] + ": Rs " + v;
+    if (i === ti) d.className = "today";
+    d.innerHTML = v ? "<em>" + (v >= 1000 ? (v/1000).toFixed(1) + "k" : v) + "</em>" : "";
+    bars.appendChild(d);
+  });
+}
+
+function renderRates(){
+  var names = {Bike:"Bike", Car:"Car", VIP:"VIP bay"};
+  $("rateRows").innerHTML = Object.keys(rates).map(function(k){ return "<tr><td>" + esc(names[k] || k) + "</td><td>Rs " + rates[k] + "</td></tr>"; }).join("");
+}
+
+function slotName(slotId){ var s = slots.find(function(x){ return x.slotId === slotId; }); return s ? s.id : "—"; }
+
+function renderRecent(){
+  $("rows").innerHTML = records.slice(0, 6).map(function(r){
+    var out = r.status === "Exited";
+    return "<tr><td><b>" + esc(r.no) + "</b></td><td>" + esc(r.owner) + "</td><td>" + esc(r.type) + "</td><td>" + esc(slotName(r.slotId)) + "</td><td>" + hm(r.entry) + '</td><td><span class="tag ' + (out ? "out" : "in") + '">' + (out ? "Exited" : "Parked") + "</span></td></tr>";
+  }).join("") || '<tr><td colspan="6">No activity yet.</td></tr>';
+}
+
+function renderSlots(){
+  $("slotRows").innerHTML = slots.map(function(s){
+    return "<tr><td><b>" + esc(s.id) + '</b></td><td><span class="tag ' + (s.car ? "in" : "out") + '">' + (s.car ? "Occupied" : "Available") + "</span></td><td>" + (s.car ? esc(s.car.no) : "—") + "</td><td>" + (s.car ? esc(s.car.owner) : "—") + "</td><td>" + (s.car ? hm(s.car.entry) : "—") + "</td></tr>";
+  }).join("");
+}
+
+function renderHistory(){
+  var q = $("hSearch").value.trim().toUpperCase();
+  $("hRows").innerHTML = records.filter(function(r){
+    return !q || ((r.no || "") + (r.owner || "")).toUpperCase().indexOf(q) > -1;
+  }).map(function(r){
+    var p = r.status === "Parked";
+    return "<tr><td><b>" + esc(r.no) + "</b></td><td>" + esc(r.owner) + "</td><td>" + esc(r.type) + "</td><td>" + esc(slotName(r.slotId)) + "</td><td>" + dt(r.entry) + "</td><td>" + (r.exit ? dt(r.exit) : "—") + "</td><td>" + (r.amount != null ? "Rs " + r.amount : "—") + '</td><td><span class="tag ' + (p ? "in" : "out") + '">' + (p ? "Parked" : "Exited") + "</span></td></tr>";
+  }).join("") || '<tr><td colspan="8">No records match your search.</td></tr>';
+}
+$("hSearch").oninput = renderHistory;
+
+function fillSlots(){
+  var cur = $("fSlot").value;
+  $("fSlot").innerHTML = slots.map(function(s){
+    return s.car ? "" : '<option value="' + s.slotId + '">' + esc(s.id) + "</option>";
+  }).join("");
+  if (preSlot != null) { $("fSlot").value = String(preSlot); preSlot = null; }
+  else if (cur) { $("fSlot").value = cur; }
+}
+
+/* ============ ACTIONS (WRITE TO DATABASE) ============ */
+$("fSave").onclick = async function(){
+  var btn = this;
+  var o = $("fOwner").value.trim(), ph = $("fPhone").value.trim(), p = $("fPlate").value.trim().toUpperCase(), type = $("fType").value, sid = $("fSlot").value;
+  if (!o || !p) { toast("Enter the owner name and vehicle number"); return; }
+  if (!sid) { toast("No free slots available"); return; }
+  if (records.some(function(r){ return r.no === p && r.status === "Parked"; })) { toast(p + " is already parked"); return; }
+  btn.disabled = true;
+  try {
+    var ex = chk(await sb.from("vehicle").select("vehicle_id,customer_id").eq("vehicle_no", p).maybeSingle());
+    var vid;
+    if (ex) {
+      vid = ex.vehicle_id;
+      chk(await sb.from("customer").update({ name: o, phone: ph || null }).eq("customer_id", ex.customer_id));
+      chk(await sb.from("vehicle").update({ type: type }).eq("vehicle_id", vid));
+    } else {
+      var c = chk(await sb.from("customer").insert({ name: o, phone: ph || null }).select("customer_id").single());
+      var v = chk(await sb.from("vehicle").insert({ customer_id: c.customer_id, vehicle_no: p, type: type }).select("vehicle_id").single());
+      vid = v.vehicle_id;
+    }
+    chk(await sb.from("parking_record").insert({ vehicle_id: vid, slot_id: +sid, user_id: adminId }));
+    chk(await sb.from("parking_slot").update({ status: "Occupied" }).eq("slot_id", +sid));
+    $("fOwner").value = $("fPhone").value = $("fPlate").value = "";
+    await load();
+    toast(p + " parked in slot " + slotName(+sid));
+  } catch (e) { fail(e); }
+  btn.disabled = false;
+};
+
+async function doExit(rec, btn){
+  if (btn) btn.disabled = true;
+  var b = bill(rec), name = slotName(rec.slotId);
+  try {
+    chk(await sb.from("payment").insert({ record_id: rec.rid, amount: b.amt, payment_method: "Cash" }));
+    chk(await sb.from("parking_record").update({ exit_time: new Date().toISOString(), status: "Exited" }).eq("record_id", rec.rid));
+    chk(await sb.from("parking_slot").update({ status: "Available" }).eq("slot_id", rec.slotId));
+    await load();
+    $("xOut").innerHTML = "<p>Rs " + b.amt + " collected. Slot " + esc(name) + " is available again.</p>";
+    $("xPlate").value = "";
+    if (sel >= 0 && slots[sel] && slots[sel].slotId === rec.slotId) $("detail").innerHTML = "<h2>Slot " + esc(name) + "</h2><p>Payment received. Slot is available again.</p>";
+    toast("Rs " + b.amt + " collected · Slot " + name + " is free");
+  } catch (e) { fail(e); if (btn) btn.disabled = false; }
+}
+
+$("xFind").onclick = function(){
+  var p = $("xPlate").value.trim().toUpperCase();
+  var rec = records.find(function(r){ return r.no === p && r.status === "Parked"; });
+  if (!rec) { $("xOut").innerHTML = "<p>No parked vehicle found with that number. Check the number and try again.</p>"; return; }
+  var b = bill(rec);
+  $("xOut").innerHTML = '<dl style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin-bottom:12px"><dt>Owner</dt><dd>' + esc(rec.owner) + "</dd><dt>Slot</dt><dd>" + esc(slotName(rec.slotId)) + "</dd><dt>Entered</dt><dd>" + hm(rec.entry) + "</dd><dt>Hours</dt><dd>" + b.h + '</dd></dl><div class="bill">Rs ' + b.amt + '</div><button class="pri" id="xPay">Collect payment and exit</button>';
+  $("xPay").onclick = function(){ doExit(rec, this); };
+};
+
+/* ============ UI EXTRAS ============ */
+$("newEntry").onclick = function(){
+  var s = slots.find(function(s){ return !s.car; });
+  if (!s) { toast("No free slots on this floor"); return; }
+  preSlot = s.slotId; location.hash = "#entry";
+};
+$("date").textContent = new Date().toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+$("hello").textContent = (function(h){ return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; })(new Date().getHours()) + ", Admin";
+$("theme").onclick = function(){
+  var r = document.documentElement, dark = getComputedStyle(r).getPropertyValue("--bg").trim() == "#15181d";
+  r.setAttribute("data-theme", dark ? "light" : "dark");
+  this.textContent = dark ? "Dark mode" : "Light mode";
+};
+
+var erd = [["USER","user_id|PK,name,username,password,role"],["CUSTOMER","customer_id|PK,name,phone,email"],["VEHICLE","vehicle_id|PK,customer_id|FK,vehicle_no,type,model"],["PARKING_SLOT","slot_id|PK,slot_number,slot_type,floor,status"],["RATE","rate_id|PK,vehicle_type,rate_per_hour"],["PARKING_RECORD","record_id|PK,vehicle_id|FK,slot_id|FK,user_id|FK,entry_time,exit_time,status"],["PAYMENT","payment_id|PK,record_id|FK,amount,payment_method,payment_time"]];
+$("erdBox").innerHTML = erd.map(function(e){
+  return '<div class="ent"><h3>' + e[0] + "</h3><ul>" + e[1].split(",").map(function(a){ var p = a.split("|"); return "<li>" + p[0] + (p[1] ? "<b>" + p[1] + "</b>" : "") + "</li>"; }).join("") + "</ul></div>";
+}).join("");
+
+function show(){
+  var n = (location.hash || "#dashboard").slice(1);
+  if (!$("v-" + n)) n = "dashboard";
+  document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("on", v.id == "v-" + n); });
+  document.querySelectorAll("nav a").forEach(function(a){ a.classList.toggle("on", a.getAttribute("href") == "#" + n); });
+  if (n == "entry") fillSlots();
+  window.scrollTo(0, 0);
+}
+addEventListener("hashchange", show);
+show();
+load();
+setInterval(function(){ if (!document.hidden) load(); }, 60000);
 </script>
 </body>
 </html>
